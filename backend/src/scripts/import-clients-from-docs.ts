@@ -1,7 +1,5 @@
 import { supabase } from '../config/database';
 import { hashPassword } from '../services/auth.service';
-import * as fs from 'fs';
-import * as path from 'path';
 
 /**
  * Script to import client data from the "Fichas de cliente Ecomsulting Bot" folder
@@ -115,7 +113,7 @@ async function importClients() {
       });
       
       // Insert client
-      const { data, error } = await supabase
+      const { error } = await supabase
         .from('clients')
         .insert({
           name: clientData.name,
