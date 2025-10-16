@@ -8,6 +8,9 @@ import { ArrowLeft, UserPlus } from 'lucide-react'
 interface ClientData {
   name: string
   email: string
+  username: string
+  password: string
+  confirmPassword: string
   businessName: string
   businessType: string
   monthlyRevenue: string
@@ -73,6 +76,9 @@ export default function ClientRegistration({ onBack }: { onBack: () => void }) {
   const [formData, setFormData] = useState<ClientData>({
     name: '',
     email: '',
+    username: '',
+    password: '',
+    confirmPassword: '',
     businessName: '',
     businessType: '',
     monthlyRevenue: '',
@@ -104,15 +110,19 @@ export default function ClientRegistration({ onBack }: { onBack: () => void }) {
 
     try {
       // Validate required fields
-      if (!formData.name || !formData.email || !formData.businessName) {
+      if (!formData.name || !formData.email || !formData.username || !formData.password || !formData.businessName) {
         throw new Error('Por favor completa los campos requeridos')
       }
 
-      // Create client identifier from email (lowercase, replace @ and . with _)
-      const clientIdentifier = formData.email
-        .toLowerCase()
-        .replace(/@/g, '_at_')
-        .replace(/\./g, '_')
+      // Validate password match
+      if (formData.password !== formData.confirmPassword) {
+        throw new Error('Las contraseñas no coinciden')
+      }
+
+      // Validate password length
+      if (formData.password.length < 6) {
+        throw new Error('La contraseña debe tener al menos 6 caracteres')
+      }
 
       // Build notes with business data
       const notes = JSON.stringify({
@@ -125,15 +135,21 @@ export default function ClientRegistration({ onBack }: { onBack: () => void }) {
         registrationDate: new Date().toISOString()
       })
 
-      // Register the client
+      // Register the client with the new auth endpoint
       const response = await registerClient({
         name: formData.name,
         email: formData.email,
-        clientIdentifier: clientIdentifier,
+        username: formData.username,
+        password: formData.password,
         notes: notes
       })
       
       if (response.success && response.data) {
+        // Store the JWT token
+        if (response.data.token) {
+          localStorage.setItem('authToken', response.data.token)
+        }
+
         // Parse business data from notes if available
         let businessData
         try {
@@ -151,9 +167,9 @@ export default function ClientRegistration({ onBack }: { onBack: () => void }) {
         }
 
         setClient({
-          id: response.data.clientId,
-          name: response.data.name,
-          email: response.data.email,
+          id: response.data.user.id,
+          name: response.data.user.name,
+          email: response.data.user.email,
           businessData: businessData
         })
       } else {
@@ -209,15 +225,54 @@ export default function ClientRegistration({ onBack }: { onBack: () => void }) {
                 <label className="block text-sm font-medium mb-2">
                   Email *
                 </label>
-              <Input
-                type="email"
-                value={formData.email}
-                onChange={(e) => handleInputChange('email', e.target.value)}
-                placeholder="tu@email.com"
-                required
-              />
+                <Input
+                  type="email"
+                  value={formData.email}
+                  onChange={(e) => handleInputChange('email', e.target.value)}
+                  placeholder="tu@email.com"
+                  required
+                />
+              </div>
             </div>
-          </div>
+
+            {/* Authentication Info */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-sm font-medium mb-2">
+                  Nombre de Usuario *
+                </label>
+                <Input
+                  value={formData.username}
+                  onChange={(e) => handleInputChange('username', e.target.value)}
+                  placeholder="usuario123"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-2">
+                  Contraseña *
+                </label>
+                <Input
+                  type="password"
+                  value={formData.password}
+                  onChange={(e) => handleInputChange('password', e.target.value)}
+                  placeholder="Mínimo 6 caracteres"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-2">
+                  Confirmar Contraseña *
+                </label>
+                <Input
+                  type="password"
+                  value={formData.confirmPassword}
+                  onChange={(e) => handleInputChange('confirmPassword', e.target.value)}
+                  placeholder="Repite tu contraseña"
+                  required
+                />
+              </div>
+            </div>
 
           {/* Business Info */}
           <div>

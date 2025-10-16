@@ -2,6 +2,14 @@
 // Core Data Types
 // =====================================================
 
+export interface ClientSession {
+  date: string
+  notes: string | string[] // Support both formats
+  topics?: string[]
+  commitments?: string[]
+  advisor?: string
+}
+
 export interface BusinessData {
   businessName: string
   businessType: string
@@ -10,12 +18,32 @@ export interface BusinessData {
   experienceLevel: string
   preferredCategories: string[]
   registrationDate: string
+  // Enhanced fields for detailed client data
+  businessInfo?: {
+    startDate?: string
+    businessName?: string
+    legalName?: string
+    address?: string
+    website?: string
+    instagram?: string
+  }
+  sessions?: ClientSession[]
+  challenges?: string[]
+  tools?: {
+    shopify?: boolean
+    klaviyo?: boolean
+    metaAds?: boolean
+    googleAds?: boolean
+    hotjar?: boolean
+    pixelInstalled?: boolean
+  }
 }
 
 export interface Client {
   id: string
   name: string
   email: string
+  username?: string
   businessData?: BusinessData
 }
 
@@ -27,7 +55,7 @@ export interface ChatMessage {
   isUser: boolean
 }
 
-export interface ChatSession {
+export interface ChatSessionData {
   id: string
   session_token: string
   started_at: string
@@ -43,10 +71,23 @@ export interface APIResponse<T = any> {
 export interface IdentifyResponse {
   success: boolean
   data: {
-    clientId: string
-    name: string
-    email: string
-    accessibleCategories: string[]
+    token?: string
+    user: {
+      id: string
+      name: string
+      email: string
+      username?: string
+      role: string
+    }
+    client?: {
+      id: string
+      name: string
+      email: string
+      username?: string
+    }
+    accessibleCategories?: string[]
+    // Legacy fields for backward compatibility
+    clientId?: string
   }
   error?: string
 }

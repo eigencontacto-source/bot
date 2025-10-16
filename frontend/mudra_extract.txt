@@ -1,0 +1,151 @@
+﻿---Mudra Beyond Crochet SL
+•	Fecha de inicio: 14/5/25
+•	Razón social: Mudra Beyond Crochet SL
+•	Nombre de la empresa: Mudra Beyond Crochet
+•	Dirección: Calle Calatrava 92, 2º 08017 Barcelona
+•	Web: https://mudrabeyondcrochet.com/
+•	Instagram: mudra.beyondcrochet
+Sesiones:
+•	Sesión [06/10/26]
+o	Actualizar elementor
+o	No se le ven los correos traccacionales, solamente se envian pero no se ve el priwiev
+o	ver estadistica de klaviyo
+•	Sesión [29/09/00]
+o	Preguntaron varias cosas para configurar en su sitio web, tienen un listado de ajustes y preguntas.. se atendio las consultas mas urgentes y quedaron en enviar el documento word con el resto de las consultas para ser respondidas por loom.
+•	Sesión [22/09/25]
+o	Pregunto sobre flujos klaviyo y rendimiento de la web con wp rocket
+•	Sesión [08/09/25]
+o	Enviar excel para que ellas lo llenen
+•	Sesión [29/08/25]
+o	Repasaron flujos de klaviyo y confirmaron en que siguen a la espera de la entrega de la web.
+•	Sesión [18/07/25]
+o	Compromiso: hacer video de como hacer nueva listas, flujo y pop up
+•	Sesión [14/07/25]
+o	Revisaron la configuración de Klavillo con Shopify
+o	Rebe le dió indicaciones de las mejores prácticas de uso del cupón
+o	COMPROMISO: Rebe enviará a Mudra el video de como separar y crear el segmento y listas. @Rebeca Iervese
+o	Rebe reviso el flujo de carrito abandonado y si estaba funcionando, al parecer todo esta correctamente configurado, le envió algunas recomendaciones.
+o	Reviso todos los flujos y están muy bien, las métricas están excelentes.
+o	La clienta indica que esta en campaña Flash y que no ha enviado nada, Rebe le indicó como puede hacer para enviar un correo referente a ese tipo de campaña.
+•	Sesión [09/07/25]
+o	Sesión [14/07/25] 
+	Kenne reviso el tema de que no muestra las opciones de envío, pero quedo en revisar que estará pasando y si es algún problema con el funnel kit, la clienta crará ticket para esto.
+	Rebe la ayudo a configurar su formulario y a revisar las alertas
+	La cliente quiere revisar el listado de suscritos
+	COMPROMISO: Rebe solicitó a la cliente que creara un ticket de como crear un segmento para un popup en especifico y la duda del tema del idioma desde Wordpres.
+	Kenne ya le compartió el video para que entienda que es un segmento
+	Tiene una duda con respecto al idioma del catalan o español
+o	Se reviso formulario de Klaviyo
+o	Se solicitó acceso al wordpress de la cliente y se centralizo el ingreso al cpanel.
+o	Kenne les creo una página nueva lista para instalar el código.
+o	COMPROMISO: Rebe quedo en enviarles el código para instalar el formulario de Klaviyo en su página web.
+o	comprobar que los formularios esten dirigidos a newslatter y conseguir el HTML @Rebeca Iervese
+o	Kenne abrió un ticket para buscará un contador personalizado de cupón
+o	Cliente solicita que revise el plugin funnel Kit ya que no le permite agregar el botón la condición del envío express, la clienta queda en compromiso de enviarle el detalle de lo que necesitan que haga para poder setear la información. @Kennedy Hidalgo
+•	Sesión [04/07/25]
+o	crear cuenta empresarial
+o	pasar pilares contenido
+o	orden de los plugins kennedy lo ve
+o	Ver los flujos que esten ok
+•	Sesión [27/06/25]
+📌 Enviar Loom explicando como hacer el testeo del popup
+📌 Ayudar a colocar bloque de texto encima del titular para decir “valido por 7 dias”
+📌 Pasar pagina de donde tiene todo especificado las recomendaciones
+📌 Problema del Checkout:
+o	quiere tocar tipo de envió (usa funnel kit)
+o	numeración de unidades incrementar o bajar
+o	bloque de texto para suscribirse en la newsletter.
+o	preseleccionar producto con color porque no se selecciona
+o	jv Judge.me es gratis y no hace falta pagar
+________________________________________
+✅ ¿Cómo añadir el enlace a la política de privacidad?
+Como el checkbox no permite enlaces, lo que debes hacer es:
+________________________________________
+🔧 Paso a paso para añadir el enlace correctamente
+6.	Haz clic en “+” para agregar un nuevo bloque de “Texto” en el formulario (arriba o debajo del checkbox).
+7.	Escribe algo como:
+Al registrarte, aceptas nuestra Política de Privacidad
+8.	Selecciona “Política de Privacidad”, haz clic en el icono de enlace (🔗), y pega ahí la URL real de tu página.
+9.	Guarda y ajusta el tamaño del texto si quieres que se vea más sutil o en gris.
+✅ 2b) En el popup móvil aparece scroll: ¿cómo hacerlo más pequeño para que no haya scroll?
+Este scroll suele aparecer porque:
+o	La imagen o el formulario es muy alto.
+o	Hay demasiado contenido para la altura de pantalla típica de móvil (especialmente si usas texto + checkbox + botón + imagen).
+✅ 2c) ¿Cómo ver el popup real en móvil y en PC antes de publicarlo?
+👀 Vista previa en Klaviyo:
+12.	Dentro del editor del formulario haz clic en el menú superior: 
+	"Adelanto" (Preview)
+13.	Elige entre las vistas: 
+	📱 Mobile
+	🖥 Desktop
+Klaviyo te muestra cómo se verá en ambas versiones, aunque no siempre es 100% exacto según el navegador o sistema operativo del visitante.
+✅ 2d) ¿Cómo hacer la imagen del popup más pequeña?
+Esto es clave para evitar scroll en móviles y mejorar la experiencia visual. Aquí te explico cómo hacerlo:
+________________________________________
+🔧 Paso a paso para redimensionar la imagen en el popup:
+14.	Haz clic sobre la imagen dentro del popup en el editor.
+15.	En el panel izquierdo verás las opciones de imagen.
+16.	Ajusta los siguientes valores: 
+	Altura: pon un valor entre 180px y 250px (según diseño).
+	Ancho: déjalo en auto o al 100%, para que se adapte al contenedor.
+17.	Revisa también el padding/margen del bloque de imagen: 
+	Relleno superior/inferior: bájalo a 0–10px.
+✅ 2e) ¿Para qué sirve el formulario de ventana emergente de correo electrónico?
+En Klaviyo, el formulario emergente de correo electrónico (o “popup”) sirve como herramienta clave para captar leads. Su objetivo principal es:
+________________________________________
+🎯 Recopilar suscriptores para tu lista de email marketing, especialmente cuando un usuario:
+o	Entra por primera vez a la web
+o	Muestra intención de salir (exit-intent)
+o	Navega cierta cantidad de tiempo o páginas
+________________________________________
+🔧 ¿Qué puedes hacer con estos formularios?
+21.	Captar correos y otros datos (nombre, intereses, etc.)
+22.	Iniciar un flujo automatizado, como: 
+	Bienvenida + descuento
+	Novedades
+	Reengagement
+👉🏻Ese cupón que ves en Klaviyo debe configurarse primero en Shopify. Klaviyo solo lo muestra en el formulario, pero no crea ni valida cupones por sí mismo.
+________________________________________
+🔧 Pasos para hacerlo bien:
+23.	Ve a tu panel de Shopify > Descuentos
+24.	Crea un nuevo código: 
+	Tipo: “Descuento por código”
+	Código: MUDRA10 (o el que vayas a mostrar en el popup)
+	Condiciones: 
+	Descuento del 10%
+	Aplica a todos los productos o colección específica
+	Opcional: solo para primer pedido o una vez por cliente
+25.	Guarda.
+________________________________________
+📌 Luego en Klaviyo:
+o	En el paso “Éxito” del popup, haz clic en el bloque de cupón.
+o	Elige “Cupón estático”
+o	Escribe exactamente el código que creaste en Shopify (por ejemplo: MUDRA10).
+🔘 Cupón estático
+Eso significa que todos los usuarios verán el mismo código (por ejemplo, MUDRA10), y tú solo necesitas crear ese único cupón manualmente en Shopify.
+✅ Revisión general del flujo:
+1. Agrega un bloque de expiración o urgencia al cupón (email #1 y/o #6):
+Actualmente no hay indicación de que el código tenga límite de tiempo. Eso podría reducir el sentido de urgencia. Puedes añadir un texto como:
+"Este código es válido solo por 72 horas desde que lo recibes. ¡Aprovéchalo ahora!"
+boton para usar en usar codigo
+https://mudrabeyondcrochet.com/discount/MUDRA10
+✅ 2g) ¿Cómo parametrizar la lista y hacerle seguimiento?
+Segmento sugerido	Condición lógica	¿Para qué sirve?	
+🟢 Nuevos suscriptores sin compra	Se unieron a la lista = Mudra AND Placed Order = 0	Para saber quién aún no compró tras recibir el cupón	
+🟡 Clientes que usaron el cupón	Placed Order = 1 AND Discount Code contains MUDRA10	Para analizar la conversión directa del popup	
+🔴 Inactivos post-suscripción	Se unieron a la lista = Mudra AND NO abrió el Email 1 del flujo en 7 días	Para crear una campaña de recordatorio o reenviar el descuento	
+🟣 Usuarios que hicieron clic	Recibió email del flow AND Hizo clic al menos 1 vez	Para nutrir a los más interesados con campañas de producto o contenido	
+🧊 Usuarios sin interacción	Recibió email del flow AND NO abrió ninguno AND NO hizo clic	Para excluir de futuras campañas o enviar reactivación suave	
+🧪 Suscriptores por tipo de popup	Si usaste campos ocultos (ej: origen = móvil) en el formulario	Para saber desde qué dispositivo o formulario se unieron	
+			
+✅ 2h) ¿Cómo volcar un Excel con contactos en Klaviyo? (Campos necesarios y formato ideal)
+Aquí te explico paso a paso cómo importar un archivo Excel o CSV a una lista en Klaviyo sin errores:
+🧩 Paso 1: Preparar el archivo Excel (o Google Sheets)
+🧩 Paso 2: Guardar como CSV o Excel (.xlsx)
+Klaviyo acepta ambos formatos, pero CSV es más universal y evita errores.
+https://help.klaviyo.com/hc/en-us/articles/1260806293150#h_01G3VR2ERGP5SK3JRQDE6686XV
+🧩 Paso 3: Subir a Klaviyo
+
+
+
+

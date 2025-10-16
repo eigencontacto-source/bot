@@ -5,9 +5,13 @@ import {
   getClientConversations,
   getConversationMessages,
 } from '../services/chat.service';
+import { requireAuth } from '../middleware/auth.middleware';
 import logger from '../utils/logger';
 
 const router = Router();
+
+// Apply authentication middleware to all chat routes
+router.use(requireAuth);
 
 /**
  * POST /api/chat/message
@@ -15,7 +19,9 @@ const router = Router();
  */
 router.post('/message', async (req: Request, res: Response) => {
   try {
-    const { message, clientId, conversationId } = req.body;
+    const { message, conversationId } = req.body;
+    // Use clientId from authenticated request
+    const clientId = req.clientId;
 
     if (!message || typeof message !== 'string') {
       return res.status(400).json({
@@ -24,10 +30,10 @@ router.post('/message', async (req: Request, res: Response) => {
       });
     }
 
-    if (!clientId || typeof clientId !== 'string') {
-      return res.status(400).json({
+    if (!clientId) {
+      return res.status(401).json({
         success: false,
-        error: 'Client ID is required',
+        error: 'Authentication required',
       });
     }
 
@@ -66,12 +72,13 @@ router.post('/message', async (req: Request, res: Response) => {
  */
 router.post('/conversation', async (req: Request, res: Response) => {
   try {
-    const { clientId } = req.body;
+    // Use clientId from authenticated request
+    const clientId = req.clientId;
 
-    if (!clientId || typeof clientId !== 'string') {
-      return res.status(400).json({
+    if (!clientId) {
+      return res.status(401).json({
         success: false,
-        error: 'Client ID is required',
+        error: 'Authentication required',
       });
     }
 

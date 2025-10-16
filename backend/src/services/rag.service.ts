@@ -50,12 +50,14 @@ export async function searchRelevantDocuments(
     // Generate embedding for the query
     const queryEmbedding = await generateQueryEmbedding(query);
 
-    // For now, allow access to all categories since accessible_categories field doesn't exist
-    // In the future, you can add a separate table for client-category permissions
-    logger.info('Fetching all categories (no restrictions)');
+    // For now, get all documents without strict category filtering
+    // We'll check scope after getting the OpenAI response
+    logger.info('Searching all documents for initial context retrieval');
     
-    // Get all category IDs
-    const { data: categories, error: categoryError } = await supabase
+    let categoryIds: string[] = [];
+    
+    // Get all categories for broad search
+    const { data: allCategories, error: categoryError } = await supabase
       .from('categories')
       .select('id');
 
@@ -64,12 +66,8 @@ export async function searchRelevantDocuments(
       throw new Error('Failed to fetch categories');
     }
 
-    const categoryIds = categories?.map((cat) => cat.id) || [];
-
-    if (categoryIds.length === 0) {
-      logger.warn('No categories found in database');
-      return [];
-    }
+    categoryIds = allCategories?.map((c) => c.id) || [];
+    logger.info(`Searching across all ${categoryIds.length} categories for initial context`);
 
     // Perform vector similarity search using Supabase RPC function
     const { data: results, error: searchError } = await supabase.rpc(
@@ -77,7 +75,7 @@ export async function searchRelevantDocuments(
       {
         query_embedding: queryEmbedding,
         match_threshold: similarityThreshold,
-        match_count: limit,
+        match_count: limit * 2, // Get more results to filter by category
       }
     );
 
@@ -85,10 +83,13 @@ export async function searchRelevantDocuments(
       logger.error('Error performing vector search:', searchError);
       logger.error('Search error details:', JSON.stringify(searchError));
       
-      // If the function doesn't exist, return empty results for now
-      if (searchError.message?.includes('function') || searchError.code === '42883') {
-        logger.warn('search_documents function not found - returning empty results');
-        logger.warn('Please run the database_schema.sql file to create the function');
+      // If the function doesn't exist or there's a connection issue, return empty results
+      if (searchError.message?.includes('function') || 
+          searchError.code === '42883' || 
+          searchError.message?.includes('502') ||
+          searchError.message?.includes('Bad Gateway')) {
+        logger.warn('search_documents function not found or connection issue - returning empty results');
+        logger.warn('Please ensure the complete_supabase_setup.sql has been executed');
         return [];
       }
       
@@ -100,8 +101,14 @@ export async function searchRelevantDocuments(
       return [];
     }
 
+    // For now, return all results without category filtering
+    // Category filtering will be done after OpenAI response generation
+    const filteredResults = results.slice(0, limit);
+
+    logger.info(`Returning ${filteredResults.length} results for OpenAI processing`);
+
     // Transform results - handle both 'content' and 'chunk_text' field names
-    const contexts: RetrievedContext[] = results.map((result: any) => ({
+    const contexts: RetrievedContext[] = filteredResults.map((result: any) => ({
       content: result.chunk_text || result.content || '',
       documentTitle: result.metadata?.document_title || result.document_title || 'Unknown',
       category: result.metadata?.category || result.category_name || 'Unknown',
@@ -118,20 +125,17 @@ export async function searchRelevantDocuments(
 
 /**
  * Format retrieved contexts into a single string for the LLM
+ * Note: We don't mention document titles or sources - just provide the content
  */
 export function formatContextForLLM(contexts: RetrievedContext[]): string {
   if (contexts.length === 0) {
-    return 'No relevant information found in the knowledge base.';
+    return 'No hay información relevante disponible para esta consulta.';
   }
 
-  const formattedContexts = contexts.map((ctx, index) => {
-    return `
-[Document ${index + 1}: ${ctx.documentTitle} - ${ctx.category}]
-${ctx.content}
-`;
-  });
+  // Simply concatenate the content without mentioning sources
+  const formattedContexts = contexts.map((ctx) => ctx.content.trim());
 
-  return formattedContexts.join('\n---\n');
+  return formattedContexts.join('\n\n');
 }
 
 /**

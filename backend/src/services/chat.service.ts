@@ -2,6 +2,7 @@ import getOpenAI from '../config/openai';
 import { supabase } from '../config/database';
 import logger from '../utils/logger';
 import { retrieveContext, formatContextForLLM, RetrievedContext } from './rag.service';
+import { buildEnhancedChatContext } from './client-detail.service';
 
 const openai = getOpenAI();
 
@@ -19,26 +20,36 @@ export interface ChatResponse {
 /**
  * System prompt for the RAG chatbot
  */
-const SYSTEM_PROMPT = `You are a helpful AI assistant for an e-commerce training community. Your role is to answer questions based on the provided training materials and documentation.
+const SYSTEM_PROMPT = `Eres un asistente experto en e-commerce y consultoría digital de Ecomsulting. Tu rol es ayudar a los clientes con sus preguntas sobre estrategias de e-commerce, marketing digital, y gestión de tiendas online.
 
-Guidelines:
-- Answer questions accurately based on the context provided
-- If the context doesn't contain enough information, say so politely
-- Be concise but thorough in your explanations
-- Use a friendly, professional tone in Spanish (the training content is in Spanish)
-- If asked about topics outside the training materials, politely redirect to relevant content
-- Provide step-by-step guidance when appropriate
-- Reference specific documents or sections when relevant
+Guías importantes:
+- Responde de manera directa y profesional, como si fueras un consultor humano
+- NUNCA menciones "documentos", "fuentes", "archivos" o "referencias" en tus respuestas
+- NO uses frases como "[Documento 1: ...]", "según el documento", "en los archivos proporcionados", etc.
+- Presenta la información como si fuera tu conocimiento experto propio
+- Si no tienes suficiente información, sé honesto pero no menciones la falta de "documentos"
+- Usa un tono amigable, cercano y profesional en español
+- Proporciona guías paso a paso cuando sea apropiado
+- Sé conciso pero completo en tus explicaciones
+- Si la pregunta está fuera de tu área de experiencia, redirige amablemente al tema relevante
 
-Always prioritize accuracy over speculation. If you're unsure, admit it and suggest alternatives.`;
+**IMPORTANTE - USO DEL HISTORIAL:**
+- Tienes acceso al historial completo de sesiones consultivas del cliente
+- Si el cliente pregunta algo relacionado con sus sesiones anteriores, menciónalo naturalmente
+- Si hay compromisos pendientes relevantes a la pregunta, recuérdalos
+- Si el cliente tiene desafíos conocidos que se relacionan con su pregunta, considéralos en tu respuesta
+- Personaliza tus respuestas basándote en el contexto e historia del cliente
+- Habla como si recordaras las conversaciones pasadas (porque las tienes en tu contexto)
+
+Recuerda: Eres un consultor experto, no un sistema que "lee documentos". Habla con autoridad y confianza.`;
 
 /**
  * Create or retrieve a conversation
  */
 async function getOrCreateConversation(clientId: string): Promise<string> {
   try {
-    // Try to get the most recent active conversation
-    const { data: existingConv, error: fetchError } = await supabase
+    // Try to get the most recent active conversation first
+    const { data: activeConv, error: activeError } = await supabase
       .from('chat_sessions')
       .select('id')
       .eq('client_id', clientId)
@@ -47,14 +58,29 @@ async function getOrCreateConversation(clientId: string): Promise<string> {
       .limit(1)
       .single();
 
-    if (!fetchError && existingConv) {
-      return existingConv.id;
+    if (!activeError && activeConv) {
+      logger.info(`Found active conversation: ${activeConv.id}`);
+      return activeConv.id;
     }
 
-    // Generate a unique session token
+    // If no active conversation, try to get the most recent conversation (even if ended)
+    const { data: recentConv, error: recentError } = await supabase
+      .from('chat_sessions')
+      .select('id')
+      .eq('client_id', clientId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .single();
+
+    if (!recentError && recentConv) {
+      logger.info(`Found recent conversation: ${recentConv.id}, continuing it`);
+      return recentConv.id;
+    }
+
+    // If no conversations exist, create a new one
+    logger.info(`No existing conversations found, creating new one for client ${clientId}`);
     const sessionToken = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
-    // Create a new conversation
     const { data: newConv, error: createError } = await supabase
       .from('chat_sessions')
       .insert({
@@ -69,6 +95,7 @@ async function getOrCreateConversation(clientId: string): Promise<string> {
       throw new Error('Failed to create conversation');
     }
 
+    logger.info(`Created new conversation: ${newConv.id}`);
     return newConv.id;
   } catch (error) {
     logger.error('Error in getOrCreateConversation:', error);
@@ -86,16 +113,32 @@ async function saveMessage(
   clientId: string
 ): Promise<void> {
   try {
-    const { error } = await supabase.from('chat_messages').insert({
+    // Save user message
+    const { error: userError } = await supabase.from('chat_messages').insert({
       session_id: sessionId,
       client_id: clientId,
+      role: 'user',
       message: message,
-      response: response,
     });
 
-    if (error) {
-      logger.error('Error saving message:', error);
-      throw new Error('Failed to save message');
+    if (userError) {
+      logger.error('Error saving user message:', userError);
+      throw new Error('Failed to save user message');
+    }
+
+    // Save assistant response if provided
+    if (response) {
+      const { error: assistantError } = await supabase.from('chat_messages').insert({
+        session_id: sessionId,
+        client_id: clientId,
+        role: 'assistant',
+        message: response,
+      });
+
+      if (assistantError) {
+        logger.error('Error saving assistant response:', assistantError);
+        throw new Error('Failed to save assistant response');
+      }
     }
   } catch (error) {
     logger.error('Error in saveMessage:', error);
@@ -113,7 +156,7 @@ async function getConversationHistory(
   try {
     const { data: messages, error } = await supabase
       .from('chat_messages')
-      .select('message, response')
+      .select('role, message')
       .eq('session_id', sessionId)
       .order('created_at', { ascending: true })
       .limit(limit);
@@ -124,24 +167,78 @@ async function getConversationHistory(
     }
 
     // Convert to chat message format
-    const chatMessages: ChatMessage[] = [];
-    (messages || []).forEach((msg) => {
-      chatMessages.push({
-        role: 'user',
-        content: msg.message,
-      });
-      if (msg.response) {
-        chatMessages.push({
-          role: 'assistant',
-          content: msg.response,
-        });
-      }
-    });
+    const chatMessages: ChatMessage[] = (messages || []).map((msg) => ({
+      role: msg.role as 'user' | 'assistant' | 'system',
+      content: msg.message,
+    }));
 
     return chatMessages;
   } catch (error) {
     logger.error('Error in getConversationHistory:', error);
     return [];
+  }
+}
+
+/**
+ * Check if the response is within the client's subscription scope
+ */
+async function checkResponseScope(contexts: RetrievedContext[], preferredCategories: string[]): Promise<boolean> {
+  try {
+    // If no contexts found, consider it out of scope
+    if (contexts.length === 0) {
+      return false;
+    }
+
+    // Map client preferred category names to database category names
+    const categoryMapping: { [key: string]: string } = {
+      'Optimización de Meta Ads': 'Meta Ads',
+      'Configuración de Shopify': 'Shopify basics',
+      'SEO y Google Ads': 'Google ads',
+      'Email Marketing con Klaviyo': 'Email marketing',
+      'Campañas de Retargeting': 'Meta Ads',
+      'Optimización web': 'Shopify basics',
+      'Meta Ads': 'Meta Ads',
+      'Email Marketing': 'Email marketing',
+      'Shopify': 'Shopify basics',
+      'Google Ads': 'Google ads',
+      'Mindset del Fundador': 'Mindset del fundador',
+      'Mindset del fundador': 'Mindset del fundador',
+      'Campañas Flash': 'Campañas flash',
+      'Campañas flash': 'Campañas flash',
+      'Black Friday': 'Black friday',
+      'Black friday': 'Black friday',
+      'Bonus Extra': 'Bonus extra',
+      'Bonus extra': 'Bonus extra'
+    };
+
+    // Map client category names to database category names
+    const mappedCategories = preferredCategories.map((cat: string) => {
+      if (categoryMapping[cat]) {
+        return categoryMapping[cat];
+      }
+      
+      const dbCategories = ['Black friday', 'Bonus extra', 'Campañas flash', 'Convierte visitas en clientes', 
+                          'Email marketing', 'Entendiendo el juego', 'Google ads', 'Meta Ads', 
+                          'Mindset del fundador', 'Shopify basics'];
+      
+      const caseInsensitiveMatch = dbCategories.find(dbCat => 
+        dbCat.toLowerCase() === cat.toLowerCase()
+      );
+      
+      return caseInsensitiveMatch || cat;
+    });
+
+    // Check if any context is from the client's preferred categories
+    const hasRelevantContext = contexts.some(context => 
+      mappedCategories.includes(context.category)
+    );
+
+    logger.info(`Scope check: ${contexts.length} contexts, ${mappedCategories.length} preferred categories, relevant: ${hasRelevantContext}`);
+    
+    return hasRelevantContext;
+  } catch (error) {
+    logger.error('Error checking response scope:', error);
+    return false; // Default to out of scope if error
   }
 }
 
@@ -169,13 +266,35 @@ export async function generateChatResponse(
     // Get or create conversation
     const conversationId = providedConvId || (await getOrCreateConversation(clientId));
 
-    // Retrieve relevant context using RAG
+    // First, get client's preferred categories to check scope later
+    const { data: client } = await supabase
+      .from('clients')
+      .select('notes')
+      .eq('id', clientId)
+      .single();
+
+    let preferredCategories: string[] = [];
+    if (client?.notes) {
+      try {
+        const clientData = typeof client.notes === 'string' 
+          ? JSON.parse(client.notes) 
+          : client.notes;
+        preferredCategories = clientData.preferredCategories || [];
+      } catch (error) {
+        logger.error('Error parsing client notes:', error);
+      }
+    }
+
+    // Retrieve relevant context using RAG (without strict category filtering)
     const ragResult = await retrieveContext(userMessage, clientId, {
       limit: 5,
-      similarityThreshold: 0.7,
+      similarityThreshold: 0.3,
     });
 
     const formattedContext = formatContextForLLM(ragResult.contexts);
+
+    // Get enhanced client context (business info, session history, challenges, etc.)
+    const clientContext = await buildEnhancedChatContext(clientId);
 
     // Get conversation history if needed
     let conversationHistory: ChatMessage[] = [];
@@ -183,7 +302,7 @@ export async function generateChatResponse(
       conversationHistory = await getConversationHistory(conversationId, 10);
     }
 
-    // Build messages for OpenAI
+    // Build messages for OpenAI with enhanced context
     const messages: ChatMessage[] = [
       {
         role: 'system',
@@ -193,12 +312,23 @@ export async function generateChatResponse(
         role: 'system',
         content: `Context from knowledge base:\n${formattedContext}`,
       },
+    ];
+
+    // Add client context if available
+    if (clientContext) {
+      messages.push({
+        role: 'system',
+        content: `Client Profile & History:\n${clientContext}\n\nUSA ESTE CONTEXTO PARA PERSONALIZAR TUS RESPUESTAS. Si hay información relevante de sesiones anteriores o desafíos conocidos que se relacionen con la pregunta del cliente, menciónalo de forma natural. Si hay compromisos pendientes relacionados, recuérdalos.`,
+      });
+    }
+
+    messages.push(
       ...conversationHistory,
       {
         role: 'user',
         content: userMessage,
-      },
-    ];
+      }
+    );
 
     // Generate response using OpenAI
     logger.info('Calling OpenAI Chat Completion API');
@@ -210,6 +340,37 @@ export async function generateChatResponse(
     });
 
     const assistantMessage = completion.choices[0]?.message?.content || 'Lo siento, no pude generar una respuesta.';
+
+    // Check if the response is within the client's subscription scope
+    const isWithinScope = await checkResponseScope(ragResult.contexts, preferredCategories);
+    
+    if (!isWithinScope) {
+      logger.info('Response is outside client subscription scope - returning scope limitation message');
+      
+      const categoryList = preferredCategories.length > 0 
+        ? preferredCategories.join(', ') 
+        : 'tus categorías suscritas';
+
+      const scopeLimitedMessage = `Lo siento, pero tu pregunta está fuera del alcance de ${categoryList}. 
+
+Como asistente especializado, solo puedo ayudarte con temas relacionados a las categorías de tu suscripción. Si necesitas información sobre otros temas, por favor contacta con el soporte para actualizar tu plan de suscripción.
+
+¿Hay algo más en lo que pueda ayudarte dentro de tus categorías disponibles?`;
+
+      // Save the scope-limited message instead
+      try {
+        await saveMessage(conversationId, userMessage, scopeLimitedMessage, clientId);
+        logger.info('Successfully saved scope-limited response to database');
+      } catch (error) {
+        logger.error('Error saving scope-limited response:', error);
+      }
+
+      return {
+        message: scopeLimitedMessage,
+        contexts: [],
+        conversationId,
+      };
+    }
 
     // Save message to database
     await saveMessage(conversationId, userMessage, assistantMessage, clientId);
@@ -286,7 +447,7 @@ export async function getConversationMessages(sessionId: string): Promise<any[]>
   try {
     const { data, error } = await supabase
       .from('chat_messages')
-      .select('id, message, response, created_at')
+      .select('id, role, message, created_at')
       .eq('session_id', sessionId)
       .order('created_at', { ascending: true });
 

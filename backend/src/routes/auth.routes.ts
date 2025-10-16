@@ -1,8 +1,46 @@
 import { Router, Request, Response } from 'express';
 import { supabase } from '../config/database';
+import { 
+  authenticateClient, 
+  createClientWithAuth,
+  updateClientPassword,
+  verifyToken
+} from '../services/auth.service';
 import logger from '../utils/logger';
 
 const router = Router();
+
+/**
+ * POST /api/auth/login
+ * Authenticate client with username and password
+ */
+router.post('/login', async (req: Request, res: Response) => {
+  try {
+    const { username, password } = req.body;
+
+    if (!username || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Usuario y contraseña son requeridos',
+      });
+    }
+
+    const result = await authenticateClient(username, password);
+
+    if (result.success) {
+      logger.info(`Login successful for user: ${username}`);
+      return res.status(200).json(result);
+    } else {
+      return res.status(401).json(result);
+    }
+  } catch (error) {
+    logger.error('Error in login route:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Error del servidor',
+    });
+  }
+});
 
 /**
  * POST /api/auth/identify
@@ -67,75 +105,160 @@ router.post('/identify', async (req: Request, res: Response) => {
 
 /**
  * POST /api/auth/register
- * Register a new client (admin only)
+ * Register a new client with username and password
  */
 router.post('/register', async (req: Request, res: Response) => {
   try {
-    const { name, email, phone, clientIdentifier, notes } = req.body;
+    const { name, email, username, password, phone, notes } = req.body;
 
-    if (!name || !clientIdentifier) {
+    if (!name || !email || !username || !password) {
       return res.status(400).json({
         success: false,
-        error: 'Name and client identifier are required',
+        message: 'Nombre, email, usuario y contraseña son requeridos',
       });
     }
 
-    logger.info(`Registering new client: ${clientIdentifier}`);
-
-    // Check if client already exists
-    const { data: existing } = await supabase
-      .from('clients')
-      .select('id')
-      .or(`email.eq.${email || ''},client_identifier.eq.${clientIdentifier}`)
-      .single();
-
-    if (existing) {
-      return res.status(409).json({
+    // Validate password strength
+    if (password.length < 6) {
+      return res.status(400).json({
         success: false,
-        error: 'Client with this email or identifier already exists',
+        message: 'La contraseña debe tener al menos 6 caracteres',
       });
     }
 
-    // Create new client
-    const { data: newClient, error } = await supabase
-      .from('clients')
-      .insert({
-        name,
-        email: email || null,
-        phone: phone || null,
-        client_identifier: clientIdentifier,
-        enrollment_date: new Date().toISOString().split('T')[0],
-        status: 'active',
-        notes: notes || null,
-      })
-      .select()
-      .single();
-
-    if (error || !newClient) {
-      logger.error('Error creating client:', error);
-      return res.status(500).json({
-        success: false,
-        error: 'Failed to create client',
-      });
-    }
-
-    logger.info(`Client created successfully: ${newClient.id}`);
-
-    return res.status(201).json({
-      success: true,
-      data: {
-        clientId: newClient.id,
-        name: newClient.name,
-        email: newClient.email,
-        clientIdentifier: newClient.client_identifier,
-        accessibleCategories: [],
-      },
+    const result = await createClientWithAuth({
+      name,
+      email,
+      username,
+      password,
+      phone,
+      notes,
     });
+
+    if (result.success) {
+      logger.info(`Registration successful for user: ${username}`);
+      return res.status(201).json(result);
+    } else {
+      return res.status(400).json(result);
+    }
   } catch (error) {
     logger.error('Error in register route:', error);
     return res.status(500).json({
       success: false,
-      error: 'Internal server error',
+      message: 'Error del servidor',
+    });
+  }
+});
+
+/**
+ * POST /api/auth/change-password
+ * Change client password (requires authentication)
+ */
+router.post('/change-password', async (req: Request, res: Response) => {
+  try {
+    const token = req.headers.authorization?.replace('Bearer ', '');
+    
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        message: 'No autorizado',
+      });
+    }
+
+    const payload = verifyToken(token);
+    
+    if (!payload) {
+      return res.status(401).json({
+        success: false,
+        message: 'Token inválido',
+      });
+    }
+
+    const { oldPassword, newPassword } = req.body;
+
+    if (!oldPassword || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Contraseña actual y nueva son requeridas',
+      });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'La nueva contraseña debe tener al menos 6 caracteres',
+      });
+    }
+
+    const result = await updateClientPassword(
+      payload.clientId,
+      oldPassword,
+      newPassword
+    );
+
+    return res.status(result.success ? 200 : 400).json(result);
+  } catch (error) {
+    logger.error('Error in change password route:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Error del servidor',
+    });
+  }
+});
+
+/**
+ * GET /api/auth/me
+ * Get current authenticated user info
+ */
+router.get('/me', async (req: Request, res: Response) => {
+  try {
+    const token = req.headers.authorization?.replace('Bearer ', '');
+    
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        message: 'No autorizado',
+      });
+    }
+
+    const payload = verifyToken(token);
+    
+    if (!payload) {
+      return res.status(401).json({
+        success: false,
+        message: 'Token inválido',
+      });
+    }
+
+    // Fetch full client details
+    const { data: client, error } = await supabase
+      .from('clients')
+      .select('id, name, email, username, status')
+      .eq('id', payload.clientId)
+      .single();
+
+    if (error || !client) {
+      return res.status(404).json({
+        success: false,
+        message: 'Usuario no encontrado',
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      client: {
+        id: client.id,
+        name: client.name,
+        email: client.email,
+        username: client.username,
+        status: client.status,
+      },
+    });
+  } catch (error) {
+    logger.error('Error in me route:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Error del servidor',
     });
   }
 });

@@ -93,3 +93,42 @@ export const getChatSessions = async () => {
     throw error
   }
 }
+
+// Category Access Management
+export interface CategoryAccess {
+  hasRestrictions: boolean
+  accessibleCategories: Category[]
+  allCategories: (Category & { hasAccess: boolean })[]
+}
+
+export const getClientCategories = async (clientId: string) => {
+  try {
+    const response = await axios.get(`${API_BASE}/admin/clients/${clientId}/categories`)
+    return response.data
+  } catch (error) {
+    console.error('Error fetching client categories:', error)
+    throw error
+  }
+}
+
+export const updateClientCategories = async (clientId: string, categoryIds: string[]) => {
+  try {
+    const response = await axios.put(`${API_BASE}/admin/clients/${clientId}/categories`, {
+      categoryIds
+    })
+    return response.data
+  } catch (error) {
+    console.error('Error updating client categories:', error)
+    throw error
+  }
+}
+
+export const getCategoryAccessSummary = async () => {
+  try {
+    const response = await axios.get(`${API_BASE}/admin/category-access-summary`)
+    return response.data
+  } catch (error) {
+    console.error('Error fetching category access summary:', error)
+    throw error
+  }
+}

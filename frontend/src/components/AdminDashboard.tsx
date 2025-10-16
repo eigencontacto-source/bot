@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card'
 import { ScrollArea } from './ui/scroll-area'
 import { Separator } from './ui/separator'
+import { Label } from './ui/label'
 import Button from './Button'
 import { 
   Users, 
@@ -12,12 +13,18 @@ import {
   Activity,
   ArrowLeft,
   TrendingUp,
-  Clock
+  Clock,
+  Shield,
+  Lock,
+  Unlock,
+  Check
 } from 'lucide-react'
 import { 
   getAdminStats, 
   getAllClients, 
-  getAllCategories, 
+  getAllCategories,
+  getClientCategories,
+  updateClientCategories,
   type AdminStats, 
   type Client, 
   type Category 
@@ -33,7 +40,11 @@ export default function AdminDashboard({ onBack }: AdminDashboardProps) {
   const [clients, setClients] = useState<Client[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState<'overview' | 'clients' | 'categories'>('overview')
+  const [activeTab, setActiveTab] = useState<'overview' | 'clients' | 'categories' | 'permissions'>('overview')
+  const [selectedClient, setSelectedClient] = useState<Client | null>(null)
+  const [clientCategories, setClientCategories] = useState<any>(null)
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([])
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     loadData()
@@ -128,6 +139,13 @@ export default function AdminDashboard({ onBack }: AdminDashboardProps) {
           >
             <FolderOpen className="w-4 h-4 mr-2" />
             Categorías ({categories.length})
+          </Button>
+          <Button
+            variant={activeTab === 'permissions' ? 'default' : 'outline'}
+            onClick={() => setActiveTab('permissions')}
+          >
+            <Shield className="w-4 h-4 mr-2" />
+            Permisos
           </Button>
         </div>
 
@@ -292,6 +310,226 @@ export default function AdminDashboard({ onBack }: AdminDashboardProps) {
                   </div>
                 </CardContent>
               </Card>
+            )}
+
+            {/* Permissions Tab */}
+            {activeTab === 'permissions' && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Client List */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Seleccionar Cliente</CardTitle>
+                    <CardDescription>
+                      Haz clic en un cliente para gestionar sus permisos de categorías
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <ScrollArea className="h-[600px]">
+                      <div className="space-y-2">
+                        {clients.map((client) => (
+                          <div
+                            key={client.id}
+                            onClick={async () => {
+                              setSelectedClient(client)
+                              try {
+                                const response = await getClientCategories(client.id)
+                                if (response.success) {
+                                  setClientCategories(response.data)
+                                  setSelectedCategoryIds(
+                                    response.data.hasRestrictions
+                                      ? response.data.accessibleCategories.map((c: Category) => c.id)
+                                      : []
+                                  )
+                                }
+                              } catch (error) {
+                                console.error('Error loading client categories:', error)
+                              }
+                            }}
+                            className={`p-4 border rounded-lg cursor-pointer transition-all ${
+                              selectedClient?.id === client.id
+                                ? 'border-primary bg-primary/5'
+                                : 'border-border hover:bg-muted/50'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div>
+                                <h4 className="font-semibold">{client.name}</h4>
+                                <p className="text-sm text-muted-foreground">{client.email}</p>
+                              </div>
+                              {selectedClient?.id === client.id && (
+                                <Check className="w-5 h-5 text-primary" />
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </ScrollArea>
+                  </CardContent>
+                </Card>
+
+                {/* Category Access Management */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Shield className="w-5 h-5" />
+                      Gestión de Acceso
+                    </CardTitle>
+                    <CardDescription>
+                      {selectedClient
+                        ? `Configurar permisos de categorías para ${selectedClient.name}`
+                        : 'Selecciona un cliente para comenzar'}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {!selectedClient ? (
+                      <div className="flex flex-col items-center justify-center h-[500px] text-center">
+                        <Shield className="w-16 h-16 text-muted-foreground/30 mb-4" />
+                        <p className="text-muted-foreground">
+                          Selecciona un cliente de la lista para gestionar sus permisos
+                        </p>
+                      </div>
+                    ) : clientCategories ? (
+                      <div className="space-y-4">
+                        {/* Access Mode Toggle */}
+                        <div className="p-4 bg-muted rounded-lg">
+                          <div className="flex items-center gap-3 mb-2">
+                            {selectedCategoryIds.length === 0 ? (
+                              <Unlock className="w-5 h-5 text-green-500" />
+                            ) : (
+                              <Lock className="w-5 h-5 text-orange-500" />
+                            )}
+                            <div>
+                              <p className="font-medium">
+                                {selectedCategoryIds.length === 0
+                                  ? 'Acceso Total (Sin Restricciones)'
+                                  : `Acceso Restringido (${selectedCategoryIds.length} categorías)`}
+                              </p>
+                              <p className="text-sm text-muted-foreground">
+                                {selectedCategoryIds.length === 0
+                                  ? 'El cliente puede acceder a todas las categorías'
+                                  : 'El cliente solo puede acceder a las categorías seleccionadas'}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Category Selection */}
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between mb-2">
+                            <Label className="text-sm font-medium">Categorías Disponibles</Label>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                if (selectedCategoryIds.length === 0) {
+                                  // Select all
+                                  setSelectedCategoryIds(categories.map(c => c.id))
+                                } else {
+                                  // Deselect all
+                                  setSelectedCategoryIds([])
+                                }
+                              }}
+                            >
+                              {selectedCategoryIds.length === 0 ? 'Seleccionar Todas' : 'Desmarcar Todas'}
+                            </Button>
+                          </div>
+
+                          <ScrollArea className="h-[300px]">
+                            <div className="space-y-2">
+                              {categories.map((category) => {
+                                const isSelected = selectedCategoryIds.includes(category.id)
+                                return (
+                                  <div
+                                    key={category.id}
+                                    onClick={() => {
+                                      if (isSelected) {
+                                        setSelectedCategoryIds(prev => prev.filter(id => id !== category.id))
+                                      } else {
+                                        setSelectedCategoryIds(prev => [...prev, category.id])
+                                      }
+                                    }}
+                                    className={`p-3 border rounded-lg cursor-pointer transition-all ${
+                                      isSelected
+                                        ? 'border-primary bg-primary/5'
+                                        : 'border-border hover:bg-muted/50'
+                                    }`}
+                                  >
+                                    <div className="flex items-center justify-between">
+                                      <div className="flex items-center gap-3">
+                                        <div
+                                          className={`w-5 h-5 rounded border-2 flex items-center justify-center ${
+                                            isSelected
+                                              ? 'border-primary bg-primary'
+                                              : 'border-border'
+                                          }`}
+                                        >
+                                          {isSelected && <Check className="w-3 h-3 text-white" />}
+                                        </div>
+                                        <div>
+                                          <p className="font-medium">{category.name}</p>
+                                          {category.description && (
+                                            <p className="text-xs text-muted-foreground">
+                                              {category.description}
+                                            </p>
+                                          )}
+                                        </div>
+                                      </div>
+                                      <span className="text-xs text-muted-foreground">
+                                        {category.documentCount} docs
+                                      </span>
+                                    </div>
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          </ScrollArea>
+                        </div>
+
+                        {/* Save Button */}
+                        <div className="flex gap-2">
+                          <Button
+                            className="flex-1"
+                            onClick={async () => {
+                              try {
+                                setSaving(true)
+                                await updateClientCategories(selectedClient.id, selectedCategoryIds)
+                                // Reload data
+                                const response = await getClientCategories(selectedClient.id)
+                                if (response.success) {
+                                  setClientCategories(response.data)
+                                }
+                                alert('Permisos actualizados exitosamente')
+                              } catch (error) {
+                                console.error('Error saving permissions:', error)
+                                alert('Error al guardar permisos')
+                              } finally {
+                                setSaving(false)
+                              }
+                            }}
+                            disabled={saving}
+                          >
+                            {saving ? 'Guardando...' : 'Guardar Cambios'}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            onClick={() => {
+                              setSelectedClient(null)
+                              setClientCategories(null)
+                              setSelectedCategoryIds([])
+                            }}
+                          >
+                            Cancelar
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-center h-[500px]">
+                        <Activity className="w-8 h-8 animate-spin text-primary" />
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
             )}
           </>
         )}

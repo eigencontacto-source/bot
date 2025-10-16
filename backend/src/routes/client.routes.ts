@@ -1,8 +1,71 @@
 import { Router, Request, Response } from 'express';
 import { supabase } from '../config/database';
 import logger from '../utils/logger';
+import { requireAuth } from '../middleware/auth.middleware';
+import { 
+  addClientSession, 
+  getClientSessionHistory,
+  getRecentSessions,
+  analyzeClientProgress
+} from '../services/client-detail.service';
 
 const router = Router();
+
+/**
+ * GET /api/clients/sessions
+ * Get session history for authenticated client
+ */
+router.get('/sessions', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const clientId = req.clientId;
+    const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
+    
+    const sessions = limit 
+      ? await getRecentSessions(clientId!, limit)
+      : await getClientSessionHistory(clientId!);
+    
+    return res.status(200).json({
+      success: true,
+      data: { sessions },
+    });
+  } catch (error) {
+    logger.error('Error fetching sessions:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Error al obtener historial',
+    });
+  }
+});
+
+/**
+ * GET /api/clients/progress
+ * Get client progress analysis
+ */
+router.get('/progress', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const clientId = req.clientId;
+    
+    const progress = await analyzeClientProgress(clientId!);
+    
+    if (progress) {
+      return res.status(200).json({
+        success: true,
+        data: progress,
+      });
+    } else {
+      return res.status(404).json({
+        success: false,
+        message: 'No se encontró información del cliente',
+      });
+    }
+  } catch (error) {
+    logger.error('Error analyzing client progress:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Error del servidor',
+    });
+  }
+});
 
 /**
  * GET /api/clients/:clientId
@@ -216,6 +279,51 @@ router.get('/:clientId/categories', async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       error: 'Internal server error',
+    });
+  }
+});
+
+/**
+ * POST /api/clients/sessions
+ * Add a new session note (requires authentication)
+ */
+router.post('/sessions', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const clientId = req.clientId; // From auth middleware
+    const { date, notes, topics, commitments, advisor } = req.body;
+    
+    if (!date || !notes) {
+      return res.status(400).json({
+        success: false,
+        message: 'Fecha y notas son requeridas',
+      });
+    }
+    
+    const success = await addClientSession(clientId!, {
+      date,
+      notes,
+      topics: topics || [],
+      commitments,
+      advisor,
+    });
+    
+    if (success) {
+      logger.info(`Session added for client ${clientId}`);
+      return res.status(201).json({
+        success: true,
+        message: 'Sesión agregada exitosamente',
+      });
+    } else {
+      return res.status(500).json({
+        success: false,
+        message: 'Error al agregar sesión',
+      });
+    }
+  } catch (error) {
+    logger.error('Error in add session route:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Error del servidor',
     });
   }
 });

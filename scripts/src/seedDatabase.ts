@@ -18,7 +18,12 @@ const CHUNK_OVERLAP = 100 // tokens
 const BATCH_SIZE = 10
 
 // Initialize clients
-const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY)
+const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, {
+  auth: {
+    autoRefreshToken: false,
+    persistSession: false
+  }
+})
 const openai = new OpenAI({ apiKey: OPENAI_API_KEY })
 
 // Category mapping (folder names)

@@ -11,7 +11,18 @@ import ReactMarkdown from 'react-markdown'
 
 export default function ChatInterface() {
   const [input, setInput] = useState('')
-  const { client, conversationId, messages, isLoading, setLoading, addMessage, setError, setConversationId } = useChatStore()
+  const { 
+    client, 
+    conversationId, 
+    messages, 
+    isLoading, 
+    isLoadingHistory,
+    setLoading, 
+    addMessage, 
+    setError, 
+    setConversationId,
+    loadChatHistory
+  } = useChatStore()
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -26,6 +37,13 @@ export default function ChatInterface() {
   useEffect(() => {
     inputRef.current?.focus()
   }, [])
+
+  // Load chat history when component mounts and client is available
+  useEffect(() => {
+    if (client?.id && messages.length === 0 && !isLoadingHistory) {
+      loadChatHistory(client.id)
+    }
+  }, [client?.id, messages.length, isLoadingHistory, loadChatHistory])
 
   const handleSend = async () => {
     if (!input.trim() || !client || isLoading) return
@@ -112,7 +130,18 @@ export default function ChatInterface() {
       {/* Messages Container */}
       <ScrollArea className="flex-1 px-4 py-6">
         <div className="space-y-4">
-        {messages.length === 0 && (
+        {isLoadingHistory && (
+          <div className="flex flex-col items-center justify-center h-full text-center animate-fade-in px-4">
+            <div className="loading-dots flex gap-1 mb-4">
+              <span className="w-2 h-2 bg-primary/60 rounded-full animate-pulse"></span>
+              <span className="w-2 h-2 bg-primary/60 rounded-full animate-pulse" style={{ animationDelay: '0.2s' }}></span>
+              <span className="w-2 h-2 bg-primary/60 rounded-full animate-pulse" style={{ animationDelay: '0.4s' }}></span>
+            </div>
+            <p className="text-sm text-muted-foreground">Cargando historial de chat...</p>
+          </div>
+        )}
+        
+        {!isLoadingHistory && messages.length === 0 && (
           <div className="flex flex-col items-center justify-center h-full text-center animate-fade-in px-4">
             <Avatar className="w-20 h-20 mb-6 border-2 border-primary/20 shadow-lg">
               <AvatarFallback className="bg-gradient-to-br from-primary to-primary/80 text-primary-foreground">
@@ -127,16 +156,31 @@ export default function ChatInterface() {
               Soy tu asistente personalizado de e-commerce. Puedo ayudarte con información sobre 
               metodología, campañas, herramientas y mucho más.
             </p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-w-2xl">
-              <div className="p-4 rounded-lg bg-card border border-border text-left">
-                <p className="text-sm text-muted-foreground">Pregunta sobre:</p>
-                <p className="text-sm font-medium mt-1">"Estrategias de Black Friday"</p>
+            {/* Show client's preferred categories if available */}
+            {client?.businessData?.preferredCategories && client.businessData.preferredCategories.length > 0 ? (
+              <div className="w-full max-w-2xl">
+                <p className="text-sm text-muted-foreground mb-3">Tus categorías de interés:</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {client.businessData.preferredCategories.slice(0, 6).map((category) => (
+                    <div key={category} className="p-4 rounded-lg bg-card border border-border text-left hover:border-primary/50 transition-colors">
+                      <p className="text-sm font-medium">📚 {category}</p>
+                      <p className="text-xs text-muted-foreground mt-1">Pregúntame sobre esto</p>
+                    </div>
+                  ))}
+                </div>
               </div>
-              <div className="p-4 rounded-lg bg-card border border-border text-left">
-                <p className="text-sm text-muted-foreground">O consulta sobre:</p>
-                <p className="text-sm font-medium mt-1">"Optimización de Google Ads"</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-w-2xl">
+                <div className="p-4 rounded-lg bg-card border border-border text-left">
+                  <p className="text-sm text-muted-foreground">Pregunta sobre:</p>
+                  <p className="text-sm font-medium mt-1">"Estrategias de Black Friday"</p>
+                </div>
+                <div className="p-4 rounded-lg bg-card border border-border text-left">
+                  <p className="text-sm text-muted-foreground">O consulta sobre:</p>
+                  <p className="text-sm font-medium mt-1">"Optimización de Google Ads"</p>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
 

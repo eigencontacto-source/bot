@@ -6,7 +6,8 @@
   "scripts": {
     "parse-docs": "ts-node src/parseDocuments.ts",
     "seed": "ts-node src/seedDatabase.ts",
-    "test-parser": "ts-node src/testParser.ts"
+    "test-parser": "ts-node src/testParser.ts",
+    "check-categories": "ts-node src/checkCategories.ts"
   },
   "keywords": ["document-processing", "embeddings", "seeding"],
   "author": "Rinaldo Teodoro",

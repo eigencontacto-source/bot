@@ -85,11 +85,13 @@ import authRoutes from './routes/auth.routes';
 import chatRoutes from './routes/chat.routes';
 import clientRoutes from './routes/client.routes';
 import adminRoutes from './routes/admin.routes';
+import documentRoutes from './routes/documents.routes';
 
 app.use('/api/auth', authRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/clients', clientRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/admin/documents', documentRoutes);
 
 // =====================================================
 // 404 HANDLER

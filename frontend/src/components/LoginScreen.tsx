@@ -1,23 +1,31 @@
 import { useState } from 'react'
 import { LogIn, Bot, Sparkles, UserPlus } from 'lucide-react'
 import { useChatStore } from '../store/chatStore'
-import { identifyClient } from '../lib/api'
 import Button from './Button'
 import Input from './Input'
 import ClientRegistration from './ClientRegistration'
+import axios from 'axios'
+
+const API_URL = 'http://localhost:3000/api'
 
 export default function LoginScreen() {
-  const [identifier, setIdentifier] = useState('')
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showRegistration, setShowRegistration] = useState(false)
-  const { setClient, setConversationId } = useChatStore()
+  const { setClient, setConversationId, loadChatHistory } = useChatStore()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     
-    if (!identifier.trim()) {
-      setError('Por favor ingresa tu identificador')
+    if (!username.trim()) {
+      setError('Por favor ingresa tu usuario')
+      return
+    }
+
+    if (!password) {
+      setError('Por favor ingresa tu contraseña')
       return
     }
 
@@ -25,20 +33,78 @@ export default function LoginScreen() {
     setError(null)
 
     try {
-      const response = await identifyClient(identifier.trim())
+      const response = await axios.post(`${API_URL}/auth/login`, {
+        username: username.trim(),
+        password,
+      })
       
-      if (response.success && response.data) {
-        setClient({
-          id: response.data.clientId,
-          name: response.data.name,
-          email: response.data.email
-        })
+      if (response.data.success) {
+        // Handle both new and legacy response formats
+        const token = response.data.data?.token || response.data.token
+        const user = response.data.data?.user || response.data.data?.client || response.data.client
+        
+        if (!token || !user) {
+          setError('Error: Respuesta inválida del servidor')
+          return
+        }
+        
+        // Save token to localStorage
+        localStorage.setItem('authToken', token)
+        localStorage.setItem('client', JSON.stringify(user))
+
+        // Fetch full client data including notes (business data)
+        try {
+          const clientResponse = await axios.get(`${API_URL}/clients/${user.id}`, {
+            headers: { Authorization: `Bearer ${token}` }
+          })
+          
+          let businessData = undefined
+          if (clientResponse.data.success && clientResponse.data.data?.notes) {
+            try {
+              businessData = JSON.parse(clientResponse.data.data.notes)
+            } catch (e) {
+              console.warn('Could not parse business data:', e)
+            }
+          }
+          
+          // Update store with business data
+          setClient({
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            username: user.username,
+            businessData,
+          })
+        } catch (fetchError) {
+          console.warn('Could not fetch full client data:', fetchError)
+          // Still set basic client info
+          setClient({
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            username: user.username,
+          })
+        }
+        
         setConversationId(null) // Will be created on first message
+        
+        // Load chat history after successful login
+        try {
+          await loadChatHistory(user.id)
+        } catch (historyError) {
+          console.warn('Could not load chat history:', historyError)
+          // Continue anyway - chat history loading is not critical
+        }
       } else {
-        setError(response.error || 'No se pudo identificar el cliente')
+        setError(response.data.message || 'Error al iniciar sesión')
       }
     } catch (error: any) {
-      setError(error.response?.data?.error || 'Error de conexión. Por favor intenta de nuevo.')
+      console.error('Login error:', error)
+      if (error.response?.data?.message) {
+        setError(error.response.data.message)
+      } else {
+        setError('Error de conexión. Por favor intenta de nuevo.')
+      }
     } finally {
       setIsLoading(false)
     }
@@ -76,22 +142,34 @@ export default function LoginScreen() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label htmlFor="identifier" className="block text-sm font-medium mb-2">
-                Identificador de Cliente
+              <label htmlFor="username" className="block text-sm font-medium mb-2">
+                Usuario
               </label>
               <Input
-                id="identifier"
+                id="username"
                 type="text"
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="ej: juan_perez"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Tu nombre de usuario"
                 disabled={isLoading}
                 className="w-full"
                 autoFocus
               />
-              <p className="text-xs text-muted-foreground mt-1">
-                Usa el identificador que te proporcionó tu asesor
-              </p>
+            </div>
+
+            <div>
+              <label htmlFor="password" className="block text-sm font-medium mb-2">
+                Contraseña
+              </label>
+              <Input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Tu contraseña"
+                disabled={isLoading}
+                className="w-full"
+              />
             </div>
 
             {error && (
@@ -104,7 +182,7 @@ export default function LoginScreen() {
               <Button
                 type="submit"
                 isLoading={isLoading}
-                disabled={isLoading || !identifier.trim()}
+                disabled={isLoading || !username.trim() || !password}
                 className="w-full"
                 size="lg"
               >
@@ -135,8 +213,8 @@ export default function LoginScreen() {
 
         {/* Footer */}
         <div className="text-center mt-6 text-sm text-muted-foreground animate-fade-in">
-          <p>¿No tienes un identificador?</p>
-          <p className="mt-1">Contacta a tu asesor para obtener acceso</p>
+          <p>¿No tienes una cuenta?</p>
+          <p className="mt-1">Contacta con tu administrador para obtener acceso</p>
         </div>
       </div>
     </div>
