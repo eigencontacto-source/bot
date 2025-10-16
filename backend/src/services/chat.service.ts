@@ -182,8 +182,28 @@ async function getConversationHistory(
 /**
  * Check if the response is within the client's subscription scope
  */
-async function checkResponseScope(contexts: RetrievedContext[], preferredCategories: string[]): Promise<boolean> {
+async function checkResponseScope(contexts: RetrievedContext[], preferredCategories: string[], userMessage: string): Promise<boolean> {
   try {
+    // Check if the message is a general greeting or common phrase that should be allowed
+    const generalGreetings = [
+      'hi', 'hello', 'hola', 'hey', 'buenos días', 'buenas tardes', 'buenas noches',
+      'gracias', 'thanks', 'thank you', 'de nada', 'you\'re welcome',
+      'cómo estás', 'how are you', 'qué tal', 'what\'s up',
+      'adiós', 'bye', 'goodbye', 'hasta luego', 'see you later',
+      'help', 'ayuda', 'ayudame', 'can you help', 'puedes ayudar',
+      'start', 'comenzar', 'empezar', 'begin', 'inicio'
+    ];
+
+    const messageLower = userMessage.toLowerCase().trim();
+    const isGeneralGreeting = generalGreetings.some(greeting => 
+      messageLower.includes(greeting.toLowerCase())
+    );
+
+    if (isGeneralGreeting) {
+      logger.info(`Message "${userMessage}" is a general greeting - allowing response`);
+      return true;
+    }
+
     // If no contexts found, consider it out of scope
     if (contexts.length === 0) {
       return false;
@@ -342,7 +362,7 @@ export async function generateChatResponse(
     const assistantMessage = completion.choices[0]?.message?.content || 'Lo siento, no pude generar una respuesta.';
 
     // Check if the response is within the client's subscription scope
-    const isWithinScope = await checkResponseScope(ragResult.contexts, preferredCategories);
+    const isWithinScope = await checkResponseScope(ragResult.contexts, preferredCategories, userMessage);
     
     if (!isWithinScope) {
       logger.info('Response is outside client subscription scope - returning scope limitation message');
